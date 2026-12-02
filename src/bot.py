@@ -4,7 +4,12 @@ from discord.ext import commands
 from src.settings import TOKEN
 from src.firebase import Island, fetch_islands, fetch_residents, find_home_island, is_registered, island_exists, highest_price
 
-bot = commands.Bot(command_prefix='!')
+intents = discord.Intents(guilds=True, messages=True, message_content=True)
+bot = commands.Bot(
+    command_prefix='!',
+    intents=intents,
+    allowed_mentions=discord.AllowedMentions(everyone=False, roles=False),
+)
 slot_lookup = {"Mon AM": 0,
                "Mon PM": 1,
                "Tue AM": 2,
@@ -108,10 +113,15 @@ def set_price(ctx, price, desired_slot=None):
         return "User is not registered, please register with !register"
 
 
+def member_label(guild, name):
+    member = guild.get_member_named(name) if guild else None
+    return member.mention if member else discord.utils.escape_mentions(name)
+
+
 def best_price(ctx):
     person, price = highest_price(slot_lookup[get_current_slot()])
-    discord_user = ctx.message.guild.get_member_named(person)
-    return "Current best price is {} with a price of {} bells per turnip.".format(discord_user.mention, price)
+    label = member_label(ctx.message.guild, person)
+    return "Current best price is {} with a price of {} bells per turnip.".format(label, price)
 
 
 def return_prediction_url(ctx):
@@ -190,7 +200,7 @@ async def list_islands(ctx):
 @bot.command(name="get_residents")
 async def get_residents(ctx, island_name: str):
     """ Lists all residents of given island """
-    residents = [ctx.message.guild.get_member_named(name).mention for name in fetch_residents(island_name)]
+    residents = [member_label(ctx.message.guild, name) for name in fetch_residents(island_name) or []]
     response = "Residents of {} are {}".format(island_name, str(residents))
     await ctx.send(response)
 
